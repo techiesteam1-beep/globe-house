@@ -207,14 +207,25 @@ def send_sms(to, body):
         return False
 
 
+# Hosts like PythonAnywhere don't allow background threads, so there we send right away.
+USE_THREADS = True
+
+
+def background(fn, *args):
+    if USE_THREADS:
+        threading.Thread(target=fn, args=args, daemon=True).start()
+    else:
+        fn(*args)
+
+
 def issue_otp(user):
     code = f"{secrets.randbelow(1_000_000):06d}"
     cid = secrets.token_urlsafe(24)
     CHALLENGES[cid] = {"user_id": user["id"], "code": hash_code(code),
                        "expires": now() + OTP_TTL, "attempts": 0}
     text = f"Your {SITE_NAME} verification code is {code}. It expires in 10 minutes. Never share this code."
-    threading.Thread(target=send_email, args=(user["email"], f"{SITE_NAME} code: {code}", text), daemon=True).start()
-    threading.Thread(target=send_sms, args=(user["phone"], text), daemon=True).start()
+    background(send_email, user["email"], f"{SITE_NAME} code: {code}", text)
+    background(send_sms, user["phone"], text)
     sent = {"email": mask_email(user["email"]), "phone": mask_phone(user["phone"])}
     if TEST_MODE:
         sent["testCode"] = code  # shown on screen - turn TEST_MODE off before going live!
@@ -390,7 +401,8 @@ class Handler(BaseHTTPRequestHandler):
         return u
 
     def cookie_header(self, tok, max_age=SESSION_TTL):
-        return ("Set-Cookie", f"gh_session={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}")
+        secure = "; Secure" if getattr(self, "is_https", False) else ""
+        return ("Set-Cookie", f"gh_session={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}{secure}")
 
     def check_origin(self):
         origin = self.headers.get("Origin")
@@ -640,10 +652,10 @@ class Handler(BaseHTTPRequestHandler):
             save_db(DB)
             host = self.headers.get("Host", f"localhost:{PORT}")
             invite = (f"You have been given a {role} account on {SITE_NAME}. "
-                      f"Go to http://{host}, press Ctrl+L, enter this email or phone, "
+                      f"Go to {'https' if getattr(self, 'is_https', False) else 'http'}://{host}, press Ctrl+L, enter this email or phone, "
                       f"verify the code we send you, and set your password.")
-            threading.Thread(target=send_email, args=(email, f"Your {SITE_NAME} {role} account", invite), daemon=True).start()
-            threading.Thread(target=send_sms, args=(phone, invite), daemon=True).start()
+            background(send_email, email, f"Your {SITE_NAME} {role} account", invite)
+            background(send_sms, phone, invite)
             return self.send_json(201, public_user(u))
         if len(parts) == 2 and parts[0] == "users" and method == "DELETE":
             me = self.require("admin")

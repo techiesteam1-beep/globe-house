@@ -8,6 +8,10 @@ A real-estate website with a hidden staff dashboard. Needs only Python 3 (no ins
 2. Run `python server.py`
 3. Open http://localhost:8000
 
+## Put it live
+
+See **[DEPLOY.md](DEPLOY.md)** – free hosting on PythonAnywhere, step by step.
+
 ## Staff login
 
 - There is no sign-in button. Press **Ctrl+L** anywhere on the website.
