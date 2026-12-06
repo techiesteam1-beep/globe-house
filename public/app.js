@@ -179,17 +179,25 @@ function stepIdentifier() {
   $("#lf").onsubmit = (e) => { e.preventDefault(); busy($("button", e.target), async () => {
     login.identifier = $("#ident").value.trim();
     const r = await api("/api/auth/start", { method: "POST", body: { identifier: login.identifier } });
-    r.step === "password" ? stepPassword() : stepOtp(r);
+    afterStep(r);
   }); };
+}
+
+// Server decides the next screen: password, create password (first visit), code, or done.
+function afterStep(r) {
+  if (r.step === "password") return stepPassword();
+  if (r.step === "setPassword") { login.setupToken = r.setupToken; return stepSetPassword(r.firstLogin); }
+  if (r.step === "otp") return stepOtp(r);
+  location.href = "/admin";
 }
 
 function stepPassword() {
   L().innerHTML = `<h2>Enter your password</h2><p class="sub">${esc(login.identifier)} · <button class="linkbtn" id="back">change</button></p>
     <form class="form" id="lf"><div><label class="lbl" for="pw">Password</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
-    <div class="err-slot"></div><button class="btn btn-dark">Send me a code</button></form>`;
+    <div class="err-slot"></div><button class="btn btn-dark">Log in</button></form>`;
   $("#back").onclick = stepIdentifier; $("#pw").focus();
   $("#lf").onsubmit = (e) => { e.preventDefault(); busy($("button.btn", e.target), async () => {
-    stepOtp(await api("/api/auth/password", { method: "POST", body: { identifier: login.identifier, password: $("#pw").value } }));
+    afterStep(await api("/api/auth/password", { method: "POST", body: { identifier: login.identifier, password: $("#pw").value } }));
   }); };
 }
 
@@ -224,8 +232,8 @@ function stepOtp(r) {
   }); };
 }
 
-function stepSetPassword() {
-  L().innerHTML = `<h2>Create your password</h2><p class="sub">You're verified. Choose a password for future sign-ins.</p>
+function stepSetPassword(firstLogin) {
+  L().innerHTML = `<h2>Create your password</h2><p class="sub">${firstLogin ? `Welcome! This is your first time signing in as <b>${esc(login.identifier)}</b>.` : "You're verified."} Choose a password for future sign-ins.</p>
     <form class="form" id="lf">
       <div><label class="lbl" for="np">New password</label><input class="input" id="np" type="password" autocomplete="new-password" minlength="8" required></div>
       <div><label class="lbl" for="np2">Confirm password</label><input class="input" id="np2" type="password" autocomplete="new-password" required></div>

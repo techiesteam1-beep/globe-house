@@ -52,6 +52,8 @@ OTP_TTL = 10 * 60
 SESSION_TTL = 12 * 60 * 60
 MAX_OTP_ATTEMPTS = 5
 TEST_MODE = os.environ.get("TEST_MODE", "").lower() in ("1", "true", "yes")
+# REQUIRE_OTP=true turns the email/SMS codes back on (needs SMTP/Twilio set up).
+REQUIRE_OTP = os.environ.get("REQUIRE_OTP", "").lower() in ("1", "true", "yes")
 
 # ---------------------------------------------------------------- storage
 lock = threading.RLock()
@@ -498,6 +500,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(404, "No staff account found for that email or phone")
             if u.get("passwordHash"):
                 return self.send_json(200, {"step": "password"})
+            if not REQUIRE_OTP:  # simple mode: first visit goes straight to "create your password"
+                tok = secrets.token_urlsafe(24)
+                SETUP_TOKENS[tok] = {"user_id": u["id"], "expires": now() + OTP_TTL}
+                return self.send_json(200, {"step": "setPassword", "setupToken": tok, "firstLogin": True})
             if rate_limited("otp:" + u["id"], 5, 900):
                 raise ApiError(429, "Too many codes requested. Wait 15 minutes.")
             cid, sent = issue_otp(u)
@@ -510,6 +516,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(429, "Too many attempts. Wait 15 minutes.")
             if not u or not u.get("passwordHash") or not check_password(str(d.get("password", "")), u["passwordHash"]):
                 raise ApiError(401, "Incorrect password")
+            if not REQUIRE_OTP:  # simple mode: correct password = logged in
+                return self.send_json(200, {"step": "done", "user": public_user(u)}, [self.cookie_header(create_session(u))])
             if rate_limited("otp:" + u["id"], 5, 900):
                 raise ApiError(429, "Too many codes requested. Wait 15 minutes.")
             cid, sent = issue_otp(u)
@@ -653,10 +661,22 @@ class Handler(BaseHTTPRequestHandler):
             host = self.headers.get("Host", f"localhost:{PORT}")
             invite = (f"You have been given a {role} account on {SITE_NAME}. "
                       f"Go to {'https' if getattr(self, 'is_https', False) else 'http'}://{host}, press Ctrl+L, enter this email or phone, "
-                      f"verify the code we send you, and set your password.")
+                      + ("verify the code we send you, and set your password." if REQUIRE_OTP else "and create your password."))
             background(send_email, email, f"Your {SITE_NAME} {role} account", invite)
             background(send_sms, phone, invite)
             return self.send_json(201, public_user(u))
+        if len(parts) == 3 and parts[0] == "users" and parts[2] == "reset-password" and method == "POST":
+            me = self.require("admin")
+            u = next((x for x in DB["users"] if x["id"] == parts[1]), None)
+            if not u:
+                raise ApiError(404, "Account not found")
+            if u["id"] == me["id"]:
+                raise ApiError(400, "You cannot reset your own password here")
+            u["passwordHash"] = None
+            for k in [k for k, s in SESSIONS.items() if s["user_id"] == u["id"]]:
+                SESSIONS.pop(k, None)
+            save_db(DB)
+            return self.send_json(200, public_user(u))
         if len(parts) == 2 and parts[0] == "users" and method == "DELETE":
             me = self.require("admin")
             if parts[1] == me["id"]:

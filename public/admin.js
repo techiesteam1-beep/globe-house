@@ -193,7 +193,7 @@ async function viewAccounts() {
   $("#view").innerHTML = `<div class="top"><h1>Accounts</h1></div>
     <form class="create-card" id="uf">
       <h3>Create a new staff account</h3>
-      <p class="hint" style="margin:0">They'll get a message on email and phone. To sign in they press <b>Ctrl+L</b> on the website, verify a code, then set their own password.</p>
+      <p class="hint" style="margin:0">Tell the person: go to the website, press <b>Ctrl+L</b>, type this email or phone, and create their own password. Only they will know it.</p>
       <div class="create-row">
         <div><label class="lbl">Email</label><input class="input" name="email" type="email" placeholder="name@company.com" required></div>
         <div><label class="lbl">Phone (with country code)</label><input class="input" name="phone" placeholder="+250 788 123 456" required></div>
@@ -208,14 +208,19 @@ async function viewAccounts() {
       <td><span class="role ${u.role}">${u.role}</span></td>
       <td>${u.passwordSet ? '<span class="pill ok">Set</span>' : '<span class="pill wait">Waiting for first login</span>'}</td>
       <td class="hint">${date(u.createdAt)}<br>by ${esc(u.createdBy)}</td>
-      <td>${u.id === ME.id ? "" : `<button class="btn btn-danger btn-sm" data-du="${esc(u.id)}">Remove</button>`}</td></tr>`).join("")}
+      <td>${u.id === ME.id ? "" : `<div class="actions">${u.passwordSet ? `<button class="btn btn-ghost btn-sm" data-rp="${esc(u.id)}">Reset password</button>` : ""}<button class="btn btn-danger btn-sm" data-du="${esc(u.id)}">Remove</button></div>`}</td></tr>`).join("")}
     </tbody></table></div>`;
   $("#uf").onsubmit = async (e) => {
     e.preventDefault();
     const btn = $("button", e.target); btn.disabled = true;
-    try { await api("/api/users", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Account created — invite sent"); viewAccounts(); }
+    try { await api("/api/users", { method: "POST", body: Object.fromEntries(new FormData(e.target)) }); toast("Account created — tell them to press Ctrl+L and create a password"); viewAccounts(); }
     catch (err) { $("#ufErr").innerHTML = `<div class="note err" style="margin-top:12px">${esc(err.message)}</div>`; btn.disabled = false; }
   };
+  $$("[data-rp]").forEach((b) => (b.onclick = async () => {
+    const u = users.find((x) => x.id === b.dataset.rp);
+    if (!confirm(`Reset the password for ${u.email}? They will be signed out and must create a new password with Ctrl+L.`)) return;
+    try { await api(`/api/users/${u.id}/reset-password`, { method: "POST" }); toast("Password reset — tell them to create a new one"); viewAccounts(); } catch (err) { toast(err.message); }
+  }));
   $$("[data-du]").forEach((b) => (b.onclick = async () => {
     const u = users.find((x) => x.id === b.dataset.du);
     if (!confirm(`Remove the account ${u.email}? They will be signed out immediately.`)) return;

@@ -16,8 +16,10 @@ See **[DEPLOY.md](DEPLOY.md)** – free hosting on PythonAnywhere, step by step.
 
 - There is no sign-in button. Press **Ctrl+L** anywhere on the website.
 - Enter your email **or** phone number.
-- First time: a 6-digit code is sent to your email **and** phone → enter it → create your password.
-- After that: email/phone → password → 6-digit code → dashboard.
+- First time: you go straight to **Create your password**. Only you know it.
+- After that: email/phone → password → dashboard.
+- An admin can **Reset password** for a staff member; they then create a new one with Ctrl+L.
+- Optional: set `REQUIRE_OTP=true` in `.env` to also require a 6-digit code by email/SMS (needs email set up).
 
 ## Roles
 
