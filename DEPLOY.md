@@ -63,7 +63,8 @@ cd globe-house && git pull
 ```
 then **Web → Reload**.
 
-**Keep it running** — free web apps pause after 3 months. Log in and click
-**"Run until 3 months from today"** on the Web tab (PythonAnywhere emails you a reminder).
+**Keep it running** — free web apps pause after 1 month. Log in once a month and click
+**"Run until 1 month from today"** on the Web tab (PythonAnywhere emails you a reminder a week before).
+Paid plans stay up without this.
 
 **Your own domain** (e.g. `globehouse.rw`) needs a paid PythonAnywhere plan.
