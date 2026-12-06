@@ -65,10 +65,11 @@ def now():
 
 def load_db():
     if not os.path.exists(DB_FILE):
-        return {"users": [], "houses": [], "inquiries": []}
+        return {"users": [], "houses": [], "inquiries": [], "settings": {}}
     with open(DB_FILE, encoding="utf-8") as f:
         db = json.load(f)
     db.setdefault("inquiries", [])
+    db.setdefault("settings", {})
     return db
 
 
@@ -142,6 +143,23 @@ def find_user(identifier):
         return next((u for u in DB["users"] if u["email"] == e), None)
     p = norm_phone(ident)
     return next((u for u in DB["users"] if u["phone"] == p), None)
+
+
+BLOCK_KEYS = ("loginBlock", "siteBlock")
+
+
+def block_info(key):
+    """A block is active when switched on and now is inside its optional start/end window."""
+    b = DB.get("settings", {}).get(key) or {}
+    t = now()
+    on = bool(b.get("enabled"))
+    start, end = b.get("start"), b.get("end")
+    active = on and (not start or t >= start) and (not end or t < end)
+    return {"enabled": on, "start": start, "end": end, "message": b.get("message", ""), "active": active}
+
+
+def blocked_for(u, key):
+    return block_info(key)["active"] and not (u and u["role"] == "superadmin")
 
 
 def public_user(u):
@@ -294,6 +312,15 @@ def seed():
                             "passwordHash": None, "createdAt": now(), "createdBy": "system"})
         print(f"[setup] First admin account created: {email} / {phone} (set password on first login)")
         changed = True
+    sa_email = norm_email(os.environ.get("SUPERADMIN_EMAIL", ""))
+    if sa_email and not any(u["email"] == sa_email for u in DB["users"]):
+        sa_phone = norm_phone(os.environ.get("SUPERADMIN_PHONE", "+10000000001"))
+        while any(u["phone"] == sa_phone for u in DB["users"]):
+            sa_phone = "+1" + str(int(sa_phone[2:]) + 1)
+        DB["users"].append({"id": uuid.uuid4().hex[:10], "email": sa_email, "phone": sa_phone, "role": "superadmin",
+                            "passwordHash": None, "createdAt": now(), "createdBy": "system"})
+        print(f"[setup] Superadmin account created: {sa_email} (set password on first login)")
+        changed = True
     if changed:
         save_db(DB)
 
@@ -392,13 +419,16 @@ class Handler(BaseHTTPRequestHandler):
         s = SESSIONS.get(tok) if tok else None
         if not s or s["expires"] < now():
             return None
-        return next((u for u in DB["users"] if u["id"] == s["user_id"]), None)
+        u = next((x for x in DB["users"] if x["id"] == s["user_id"]), None)
+        if u and blocked_for(u, "loginBlock"):
+            return None  # staff are signed out while logins are blocked
+        return u
 
     def require(self, *roles):
         u = self.current_user()
         if not u:
             raise ApiError(401, "Please log in")
-        if roles and u["role"] not in roles:
+        if roles and u["role"] not in roles and u["role"] != "superadmin":
             raise ApiError(403, "You do not have permission to do that")
         return u
 
@@ -466,6 +496,16 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.client_address[0]
 
         # ----- public
+        if parts == ["status"] and method == "GET":
+            site, login = block_info("siteBlock"), block_info("loginBlock")
+            viewer = self.current_user()
+            return self.send_json(200, {
+                "siteBlocked": site["active"] and not viewer,
+                "siteMessage": site["message"] or "This website is temporarily unavailable.",
+                "loginBlocked": login["active"],
+            })
+        if parts and parts[0] in ("houses", "inquiries") and blocked_for(self.current_user(), "siteBlock")                 and not self.current_user():
+            raise ApiError(503, block_info("siteBlock")["message"] or "This website is temporarily unavailable.")
         if parts == ["houses"] and method == "GET":
             houses = sorted(DB["houses"], key=lambda h: (not h.get("featured"), -h["createdAt"]))
             return self.send_json(200, houses)
@@ -498,6 +538,8 @@ class Handler(BaseHTTPRequestHandler):
             u = find_user(ident)
             if not u:
                 raise ApiError(404, "No staff account found for that email or phone")
+            if blocked_for(u, "loginBlock"):
+                raise ApiError(403, block_info("loginBlock")["message"] or "Staff logins are currently blocked by the site owner.")
             if u.get("passwordHash"):
                 return self.send_json(200, {"step": "password"})
             if not REQUIRE_OTP:  # simple mode: first visit goes straight to "create your password"
@@ -516,6 +558,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(429, "Too many attempts. Wait 15 minutes.")
             if not u or not u.get("passwordHash") or not check_password(str(d.get("password", "")), u["passwordHash"]):
                 raise ApiError(401, "Incorrect password")
+            if blocked_for(u, "loginBlock"):
+                raise ApiError(403, block_info("loginBlock")["message"] or "Staff logins are currently blocked by the site owner.")
             if not REQUIRE_OTP:  # simple mode: correct password = logged in
                 return self.send_json(200, {"step": "done", "user": public_user(u)}, [self.cookie_header(create_session(u))])
             if rate_limited("otp:" + u["id"], 5, 900):
@@ -552,6 +596,8 @@ class Handler(BaseHTTPRequestHandler):
             u = next((x for x in DB["users"] if x["id"] == ch["user_id"]), None)
             if not u:
                 raise ApiError(400, "Account no longer exists")
+            if blocked_for(u, "loginBlock"):
+                raise ApiError(403, block_info("loginBlock")["message"] or "Staff logins are currently blocked by the site owner.")
             if not u.get("passwordHash"):
                 tok = secrets.token_urlsafe(24)
                 SETUP_TOKENS[tok] = {"user_id": u["id"], "expires": now() + OTP_TTL}
@@ -570,6 +616,8 @@ class Handler(BaseHTTPRequestHandler):
             u = next((x for x in DB["users"] if x["id"] == st["user_id"]), None)
             if not u:
                 raise ApiError(400, "Account no longer exists")
+            if blocked_for(u, "loginBlock"):
+                raise ApiError(403, block_info("loginBlock")["message"] or "Staff logins are currently blocked by the site owner.")
             u["passwordHash"] = hash_password(pw)
             save_db(DB)
             SETUP_TOKENS.pop(str(d.get("setupToken")), None)
@@ -638,8 +686,10 @@ class Handler(BaseHTTPRequestHandler):
 
         # ----- accounts (admin only)
         if parts == ["users"] and method == "GET":
-            self.require("admin")
-            return self.send_json(200, [public_user(u) for u in DB["users"]])
+            me = self.require("admin")
+            # superadmin accounts are invisible to normal admins
+            return self.send_json(200, [public_user(u) for u in DB["users"]
+                                        if me["role"] == "superadmin" or u["role"] != "superadmin"])
         if parts == ["users"] and method == "POST":
             me = self.require("admin")
             d = self.body()
@@ -648,8 +698,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(400, "Enter a valid email")
             if not valid_phone(phone):
                 raise ApiError(400, "Enter a valid phone number with country code, e.g. +250788123456")
-            if role not in ("admin", "management"):
-                raise ApiError(400, "Role must be admin or management")
+            allowed = ("superadmin", "admin", "management") if me["role"] == "superadmin" else ("admin", "management")
+            if role not in allowed:
+                raise ApiError(400, "Role must be " + " or ".join(allowed))
             if any(u["email"] == email for u in DB["users"]):
                 raise ApiError(409, "That email already has an account")
             if any(u["phone"] == phone for u in DB["users"]):
@@ -668,7 +719,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 3 and parts[0] == "users" and parts[2] == "reset-password" and method == "POST":
             me = self.require("admin")
             u = next((x for x in DB["users"] if x["id"] == parts[1]), None)
-            if not u:
+            if not u or (u["role"] == "superadmin" and me["role"] != "superadmin"):
                 raise ApiError(404, "Account not found")
             if u["id"] == me["id"]:
                 raise ApiError(400, "You cannot reset your own password here")
@@ -682,13 +733,39 @@ class Handler(BaseHTTPRequestHandler):
             if parts[1] == me["id"]:
                 raise ApiError(400, "You cannot delete your own account")
             u = next((x for x in DB["users"] if x["id"] == parts[1]), None)
-            if not u:
+            if not u or (u["role"] == "superadmin" and me["role"] != "superadmin"):
                 raise ApiError(404, "Account not found")
             DB["users"].remove(u)
             for k in [k for k, s in SESSIONS.items() if s["user_id"] == u["id"]]:
                 SESSIONS.pop(k, None)
             save_db(DB)
             return self.send_json(200, {"ok": True})
+
+        # ----- control panel (superadmin only)
+        if parts == ["settings"] and method == "GET":
+            self.require("superadmin")
+            return self.send_json(200, {k: block_info(k) for k in BLOCK_KEYS} | {"now": now()})
+        if parts == ["settings"] and method == "PUT":
+            self.require("superadmin")
+            d = self.body()
+            for k in BLOCK_KEYS:
+                if k not in d:
+                    continue
+                b = d[k] or {}
+                def ts(v):
+                    if v in (None, "", 0):
+                        return None
+                    try:
+                        return int(v)
+                    except (TypeError, ValueError):
+                        raise ApiError(400, "Invalid date")
+                start, end = ts(b.get("start")), ts(b.get("end"))
+                if start and end and end <= start:
+                    raise ApiError(400, "The end date must be after the start date")
+                DB["settings"][k] = {"enabled": bool(b.get("enabled")), "start": start, "end": end,
+                                     "message": str(b.get("message", ""))[:500].strip()}
+            save_db(DB)
+            return self.send_json(200, {k: block_info(k) for k in BLOCK_KEYS} | {"now": now()})
 
         raise ApiError(404, "Not found")
 

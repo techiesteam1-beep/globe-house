@@ -178,3 +178,17 @@ footer .brand{color:#fff}
   .otp input{height:50px}
   .login-box{padding:30px 18px 22px}
 }
+
+/* header log in button */
+.login-btn{display:inline-flex;align-items:center;gap:7px;border:1.5px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:7px 16px;font-weight:600;font-size:.92rem;line-height:1}
+.site-header:not(.solid) .login-btn{color:#fff}
+.site-header.solid .login-btn{background:var(--ink);border-color:var(--ink);color:#fff}
+.login-btn:hover{background:var(--clay)!important;border-color:var(--clay)!important;color:#fff}
+@media (max-width:900px){.login-btn{align-self:flex-start;color:var(--ink)}}
+
+/* website offline screen */
+.offline{position:fixed;inset:0;z-index:90;background:var(--ink);color:#fff;display:grid;place-items:center;padding:24px;text-align:center}
+.offline-box{max-width:520px;display:grid;justify-items:center;gap:10px}
+.offline h1{font-family:var(--serif);font-weight:500;font-size:clamp(2rem,5vw,3rem);margin:6px 0 0}
+.offline p{font-size:1.1rem;opacity:.9;margin:0 0 10px;white-space:pre-line}
+.offline .linkbtn{color:var(--gold)}

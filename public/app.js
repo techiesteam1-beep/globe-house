@@ -157,15 +157,26 @@ async function sendInquiry(e, houseId = "") {
 }
 $("#contactForm").addEventListener("submit", (e) => sendInquiry(e));
 
-// ---------- staff login (Ctrl+L)
+// ---------- staff login (header button or Ctrl+L)
 let login = {};
-addEventListener("keydown", async (e) => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "l") {
-    e.preventDefault();
-    try { await api("/api/me"); location.href = "/admin"; return; } catch {}
-    login = {}; openModal("#loginModal"); stepIdentifier();
-  }
+async function openLogin() {
+  try { await api("/api/me"); location.href = "/admin"; return; } catch {}
+  $("#navLinks").classList.remove("open");
+  login = {}; openModal("#loginModal"); stepIdentifier();
+}
+addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "l") { e.preventDefault(); openLogin(); }
 });
+$("#loginBtn").addEventListener("click", openLogin);
+$("#offlineLogin").addEventListener("click", openLogin);
+
+// ---------- website taken offline by the superadmin?
+api("/api/status").then((st) => {
+  if (!st.siteBlocked) return;
+  $("#offlineMsg").textContent = st.siteMessage;
+  $("#offline").hidden = false;
+  document.title = "Globe House";
+}).catch(() => {});
 
 const L = () => $("#loginBody");
 const errBox = (m) => `<div class="note err" style="margin-top:12px">${esc(m)}</div>`;

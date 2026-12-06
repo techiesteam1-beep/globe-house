@@ -23,14 +23,17 @@ See **[DEPLOY.md](DEPLOY.md)** – free hosting on PythonAnywhere, step by step.
 
 ## Roles
 
-| | Admin | Management |
-|---|---|---|
-| Add / edit / delete houses, photos, descriptions | ✅ | ✅ |
-| See and delete inquiries | ✅ | ✅ |
-| Create new admin or management accounts | ✅ | ❌ |
-| Remove accounts | ✅ | ❌ |
+| | Superadmin | Admin | Management |
+|---|---|---|---|
+| Add / edit / delete houses, photos, descriptions | ✅ | ✅ | ✅ |
+| See and delete inquiries | ✅ | ✅ | ✅ |
+| Create admin / management accounts, reset passwords, remove accounts | ✅ | ✅ | ❌ |
+| Create superadmin accounts | ✅ | ❌ | ❌ |
+| **Control** page: block staff logins and/or take the website offline (now, or from a date until a date) | ✅ | ❌ | ❌ |
 
-New accounts are created with just an email + phone. The person then presses Ctrl+L, verifies the code and sets their own password.
+- Superadmins are invisible to admins and are never blocked.
+- The superadmin is created from `SUPERADMIN_EMAIL` in `.env` on start; set its password on first login.
+- A **Log in** button is in the header, and **Ctrl+L** still works.
 
 ## Sending real codes
 

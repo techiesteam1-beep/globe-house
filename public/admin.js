@@ -36,8 +36,11 @@ let ME, HOUSES = [], view = "houses", search = "";
   try { ME = await api("/api/me"); } catch { return; }
   document.body.classList.add("ready");
   $("#me").innerHTML = `<span class="role ${ME.role}">${ME.role}</span><div style="margin-top:8px">${esc(ME.email)}</div><div style="opacity:.7">${esc(ME.phone)}</div>`;
-  if (ME.role === "admin") $("#navAccounts").hidden = false;
+  const isAdmin = ME.role === "admin" || ME.role === "superadmin";
+  if (isAdmin) $("#navAccounts").hidden = false;
   else $("#navAccounts").remove(); // management never sees Accounts
+  if (ME.role === "superadmin") $("#navControl").hidden = false;
+  else $("#navControl").remove(); // only the superadmin sees Control
   $$(".side [data-view]").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
   $("#logout").onclick = async () => { await api("/api/auth/logout", { method: "POST" }); location.href = "/"; };
   go("houses");
@@ -46,7 +49,7 @@ let ME, HOUSES = [], view = "houses", search = "";
 function go(v) {
   view = v;
   $$(".side [data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
-  ({ houses: viewHouses, inquiries: viewInquiries, accounts: viewAccounts })[v]();
+  ({ houses: viewHouses, inquiries: viewInquiries, accounts: viewAccounts, control: viewControl })[v]();
 }
 
 // ================= HOUSES
@@ -188,7 +191,7 @@ async function viewInquiries() {
 
 // ================= ACCOUNTS (admin only)
 async function viewAccounts() {
-  if (ME.role !== "admin") return go("houses");
+  if (ME.role !== "admin" && ME.role !== "superadmin") return go("houses");
   const users = await api("/api/users");
   $("#view").innerHTML = `<div class="top"><h1>Accounts</h1></div>
     <form class="create-card" id="uf">
@@ -197,7 +200,7 @@ async function viewAccounts() {
       <div class="create-row">
         <div><label class="lbl">Email</label><input class="input" name="email" type="email" placeholder="name@company.com" required></div>
         <div><label class="lbl">Phone (with country code)</label><input class="input" name="phone" placeholder="+250 788 123 456" required></div>
-        <div><label class="lbl">Role</label><select class="input" name="role"><option value="management">Management</option><option value="admin">Admin</option></select></div>
+        <div><label class="lbl">Role</label><select class="input" name="role"><option value="management">Management</option><option value="admin">Admin</option>${ME.role === "superadmin" ? '<option value="superadmin">Superadmin</option>' : ""}</select></div>
         <button class="btn btn-primary">Create account</button>
       </div>
       <div id="ufErr"></div>
@@ -226,4 +229,58 @@ async function viewAccounts() {
     if (!confirm(`Remove the account ${u.email}? They will be signed out immediately.`)) return;
     try { await api(`/api/users/${u.id}`, { method: "DELETE" }); toast("Account removed"); viewAccounts(); } catch (err) { toast(err.message); }
   }));
+}
+
+// ================= CONTROL (superadmin only)
+const toLocalInput = (t) => { if (!t) return ""; const d = new Date(t * 1000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const fromLocalInput = (v) => (v ? Math.floor(new Date(v).getTime() / 1000) : null);
+const when = (t) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+function blockState(b) {
+  if (!b.enabled) return '<span class="pill ok">Open</span>';
+  if (b.active) return `<span class="pill bad">Blocked now</span>${b.end ? `<span class="hint">until ${esc(when(b.end))}</span>` : ""}`;
+  if (b.start && b.start * 1000 > Date.now()) return `<span class="pill wait">Scheduled</span><span class="hint">blocks on ${esc(when(b.start))}</span>`;
+  return '<span class="pill ok">Open</span><span class="hint">block period has ended</span>';
+}
+
+async function viewControl() {
+  if (ME.role !== "superadmin") return go("houses");
+  const st = await api("/api/settings");
+  const card = (key, title, desc, defMsg) => {
+    const b = st[key], mode = !b.enabled ? "open" : b.start ? "date" : "now";
+    return `<form class="ctl" data-key="${key}">
+      <div><h3>${title}</h3><p class="hint" style="margin:4px 0 0">${desc}</p></div>
+      <div class="state">${blockState(b)}</div>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="open" ${mode === "open" ? "checked" : ""}> Open — working normally</label>
+        <label><input type="radio" name="mode" value="now" ${mode === "now" ? "checked" : ""}> Block now</label>
+        <label><input type="radio" name="mode" value="date" ${mode === "date" ? "checked" : ""}> Block from a date</label>
+      </div>
+      <div class="dates">
+        <div class="d-start"><label class="lbl">Block from</label><input class="input" type="datetime-local" name="start" value="${toLocalInput(b.start)}"></div>
+        <div class="d-end"><label class="lbl">Until <span class="hint">(optional — leave empty to stay blocked)</span></label><input class="input" type="datetime-local" name="end" value="${toLocalInput(b.end)}"></div>
+      </div>
+      <div><label class="lbl">Message people will see</label><textarea class="input" name="message" style="min-height:70px" placeholder="${esc(defMsg)}">${esc(b.message)}</textarea></div>
+      <div class="err"></div>
+      <button class="btn btn-dark">Save</button>
+    </form>`;
+  };
+  $("#view").innerHTML = `<div class="top"><h1>Control</h1><span class="hint">Only superadmins can see this page. Superadmins are never blocked.</span></div>
+    ${st.loginBlock.active || st.siteBlock.active ? `<div class="banner">${st.siteBlock.active ? "The public website is offline. " : ""}${st.loginBlock.active ? "Admin and management logins are blocked." : ""}</div>` : ""}
+    <div class="ctl-grid">
+      ${card("loginBlock", "Staff logins", "Blocks every admin and management login. Anyone already logged in is signed out.", "Staff logins are currently blocked by the site owner.")}
+      ${card("siteBlock", "Public website", "Takes the whole website offline for visitors and shows your message instead.", "This website is temporarily unavailable.")}
+    </div>`;
+  $$(".ctl").forEach((f) => {
+    const sync = () => { const m = f.mode.value; $(".dates", f).hidden = m !== "date"; };
+    f.addEventListener("change", sync); sync();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const m = f.mode.value, start = fromLocalInput(f.start.value), end = fromLocalInput(f.end.value);
+      if (m === "date" && !start) { $(".err", f).innerHTML = '<div class="note err">Choose the date and time to block from.</div>'; return; }
+      const body = { [f.dataset.key]: { enabled: m !== "open", start: m === "date" ? start : null, end: m === "date" ? end : null, message: f.message.value } };
+      try { await api("/api/settings", { method: "PUT", body }); toast("Saved"); viewControl(); }
+      catch (err) { $(".err", f).innerHTML = `<div class="note err">${esc(err.message)}</div>`; }
+    };
+  });
 }
