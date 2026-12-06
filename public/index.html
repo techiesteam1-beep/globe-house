@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globe House — Homes around the world</title>
+<meta name="description" content="Globe House: exceptional homes to buy and rent in cities across the globe.">
+<link rel="icon" href="/globe.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="site-header" id="header">
+  <div class="container nav">
+    <a href="#top" class="brand" aria-label="Globe House home">
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="2"/><ellipse cx="20" cy="20" rx="8" ry="18" stroke="currentColor" stroke-width="1.6"/><path d="M3 20h34M6 11h28M6 29h28" stroke="currentColor" stroke-width="1.4"/><path d="M13 24l7-6 7 6v6H13z" fill="#c4663f"/></svg>
+      Globe House
+    </a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#listings" data-filter="sale">Buy</a>
+      <a href="#listings" data-filter="rent">Rent</a>
+      <a href="#cities">Cities</a>
+      <a href="#why">Why us</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-bg"></div>
+    <div class="container hero-inner">
+      <span class="eyebrow">Homes in 6 countries &amp; counting</span>
+      <h1>Your next home,<br><em>anywhere</em> on the globe.</h1>
+      <p class="lead">Hand-picked villas, apartments and family homes — verified by local experts who know every street.</p>
+
+      <form class="search" id="searchForm">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-status="">All</button>
+          <button type="button" class="tab" data-status="sale">Buy</button>
+          <button type="button" class="tab" data-status="rent">Rent</button>
+        </div>
+        <div class="search-row">
+          <div class="field"><label for="q">Where</label><input id="q" placeholder="City, country or address"></div>
+          <div class="field"><label for="ptype">Type</label>
+            <select id="ptype"><option value="">Any</option><option>House</option><option>Apartment</option><option>Villa</option><option>Penthouse</option><option>Townhouse</option><option>Land</option></select>
+          </div>
+          <div class="field"><label for="beds">Bedrooms</label>
+            <select id="beds"><option value="0">Any</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option><option value="5">5+</option></select>
+          </div>
+          <button class="btn btn-primary" type="submit">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            Search
+          </button>
+        </div>
+      </form>
+
+      <div class="hero-stats">
+        <div><b id="statHomes">—</b><span>Live listings</span></div>
+        <div><b id="statCities">—</b><span>Cities</span></div>
+        <div><b>24/7</b><span>Local advisors</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="listings">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="eyebrow">Featured collection</span><h2>Homes we love right now</h2></div>
+        <div class="chips" id="chips">
+          <button class="chip active" data-status="">All</button>
+          <button class="chip" data-status="sale">For sale</button>
+          <button class="chip" data-status="rent">For rent</button>
+          <button class="chip" data-status="sold">Recently sold</button>
+        </div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </section>
+
+  <section class="cities" id="cities">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="eyebrow">Explore</span><h2>Cities on our map</h2></div>
+        <p>From Atlantic cliffs to savannah gardens — tap a city to see what's available there.</p>
+      </div>
+      <div class="city-grid" id="cityGrid"></div>
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="container">
+      <div class="section-head">
+        <div><span class="eyebrow">The Globe House way</span><h2>Buying across borders,<br>made simple.</h2></div>
+      </div>
+      <div class="why-grid">
+        <div class="why">
+          <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>Every home verified</h3><p>Our local teams visit each property, check the paperwork and confirm the details before it goes live.</p>
+        </div>
+        <div class="why">
+          <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+          <h3>One advisor, many countries</h3><p>A single point of contact who coordinates lawyers, banks and movers wherever your new home is.</p>
+        </div>
+        <div class="why">
+          <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></div>
+          <h3>Virtual tours first</h3><p>Walk through any listing by video call before you fly — and only travel for the homes you truly love.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="container band-inner">
+      <div>
+        <span class="eyebrow">Client story</span>
+        <blockquote style="margin-top:14px">"We bought our Lisbon apartment from three time zones away. Globe House made it feel like buying down the street."</blockquote>
+        <cite>— Amara &amp; Tom, relocated in 2026</cite>
+      </div>
+      <div class="band-img" role="img" aria-label="Bright modern living room"></div>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="container contact-grid">
+      <div class="contact-info">
+        <span class="eyebrow">Talk to us</span>
+        <h2 style="font-family:var(--serif);font-weight:500;font-size:2.4rem;margin:8px 0 14px;line-height:1.1">Tell us what home looks like to you.</h2>
+        <p>Send a note and an advisor will reply within one business day.</p>
+        <p style="margin-top:22px"><b style="color:var(--ink)">Email</b><br>hello@globehouse.example</p>
+        <p><b style="color:var(--ink)">Hours</b><br>Mon – Sat, 8:00 – 19:00</p>
+      </div>
+      <form class="form" id="contactForm">
+        <div class="row2">
+          <div><label class="lbl" for="cName">Name</label><input class="input" id="cName" required></div>
+          <div><label class="lbl" for="cEmail">Email</label><input class="input" id="cEmail" type="email" required></div>
+        </div>
+        <div><label class="lbl" for="cPhone">Phone (optional)</label><input class="input" id="cPhone"></div>
+        <div><label class="lbl" for="cMsg">Message</label><textarea class="input" id="cMsg" placeholder="City, budget, bedrooms, timing…"></textarea></div>
+        <div id="contactNote"></div>
+        <button class="btn btn-dark" type="submit">Send message</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="foot-grid">
+      <div>
+        <a href="#top" class="brand" style="opacity:1"><svg viewBox="0 0 40 40" fill="none" width="30" height="30"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="2"/><ellipse cx="20" cy="20" rx="8" ry="18" stroke="currentColor" stroke-width="1.6"/><path d="M3 20h34M6 11h28M6 29h28" stroke="currentColor" stroke-width="1.4"/><path d="M13 24l7-6 7 6v6H13z" fill="#c4663f"/></svg>Globe House</a>
+        <p style="max-width:300px;opacity:.75;font-size:.92rem">Exceptional homes in exceptional places — bought, sold and rented with care.</p>
+      </div>
+      <div><h4>Explore</h4><a href="#listings" data-filter="sale">Buy</a><a href="#listings" data-filter="rent">Rent</a><a href="#cities">Cities</a></div>
+      <div><h4>Company</h4><a href="#why">Why us</a><a href="#contact">Contact</a></div>
+      <div><h4>Follow</h4><a href="#">Instagram</a><a href="#">LinkedIn</a></div>
+    </div>
+    <div class="foot-bottom"><span>© <span id="year"></span> Globe House. All rights reserved.</span><span>Listings are for illustration.</span></div>
+  </div>
+</footer>
+
+<!-- Property detail -->
+<div class="modal" id="detailModal" aria-modal="true" role="dialog">
+  <div class="modal-box">
+    <button class="modal-close" data-close aria-label="Close">×</button>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<!-- Staff login: opened only with Ctrl+L -->
+<div class="modal" id="loginModal" aria-modal="true" role="dialog">
+  <div class="modal-box login-box">
+    <button class="modal-close" data-close aria-label="Close">×</button>
+    <div class="brand" style="color:var(--ink)"><svg viewBox="0 0 40 40" fill="none" width="30" height="30"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="2"/><ellipse cx="20" cy="20" rx="8" ry="18" stroke="currentColor" stroke-width="1.6"/><path d="M3 20h34M6 11h28M6 29h28" stroke="currentColor" stroke-width="1.4"/><path d="M13 24l7-6 7 6v6H13z" fill="#c4663f"/></svg>Globe House</div>
+    <div id="loginBody"></div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

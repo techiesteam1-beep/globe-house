@@ -1,0 +1,12 @@
+# Private settings (email app password, admin email, etc.)
+.env
+
+# Live data: staff accounts, password hashes, inquiries
+data/
+
+# Photos uploaded through the dashboard
+public/uploads/
+
+__pycache__/
+*.pyc
+*.tmp
